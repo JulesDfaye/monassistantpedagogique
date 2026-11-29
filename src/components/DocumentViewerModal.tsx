@@ -2,15 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ViewerFileType = "pdf" | "docx" | "txt";
-type Props = {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  fileUrl: string;
-  downloadUrl: string;
-  fileType: ViewerFileType;
-};
-
+type Props = { open: boolean; onClose: () => void; title: string; fileUrl: string; downloadUrl: string; fileType: ViewerFileType };
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 4;
 
@@ -31,8 +23,7 @@ export default function DocumentViewerModal({ open, onClose, title, fileUrl, dow
     if (!pdfRef.current || !containerRef.current) return;
     const p = await pdfRef.current.getPage(page);
     const base = p.getViewport({ scale: 1 });
-    const available = containerRef.current.clientWidth - 24;
-    setScale(Math.min(MAX_SCALE, Math.max(MIN_SCALE, available / base.width)));
+    setScale(Math.min(MAX_SCALE, Math.max(MIN_SCALE, (containerRef.current.clientWidth - 24) / base.width)));
   }, [page]);
 
   useEffect(() => {
@@ -40,7 +31,6 @@ export default function DocumentViewerModal({ open, onClose, title, fileUrl, dow
     let cancelled = false;
     setError(null); setHtml(null); setText(null); setNumPages(0); setPage(1); setLoading(true);
     pdfRef.current = null;
-
     async function load() {
       try {
         if (fileType === "pdf") {
@@ -57,9 +47,8 @@ export default function DocumentViewerModal({ open, onClose, title, fileUrl, dow
         } else {
           const res = await fetch(fileUrl, { credentials: "include" });
           if (!res.ok) throw new Error("Fichier indisponible.");
-          if (fileType === "txt") {
-            setText(await res.text());
-          } else {
+          if (fileType === "txt") setText(await res.text());
+          else {
             const mammoth: any = await import("mammoth/mammoth.browser");
             const DOMPurify: any = (await import("dompurify")).default;
             const result = await mammoth.convertToHtml({ arrayBuffer: await res.arrayBuffer() });
@@ -114,47 +103,39 @@ export default function DocumentViewerModal({ open, onClose, title, fileUrl, dow
   }, [open, onClose, fileType, numPages]);
 
   async function imprimer() {
-    if (fileType === "pdf") {
-      const res = await fetch(fileUrl, { credentials: "include" });
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const iframe = document.createElement("iframe");
-      iframe.style.display = "none";
-      iframe.src = url;
-      iframe.onload = () => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => { URL.revokeObjectURL(url); iframe.remove(); }, 60000);
-      };
-      document.body.appendChild(iframe);
-    } else {
-      window.print();
-    }
+    if (fileType !== "pdf") return window.print();
+    const res = await fetch(fileUrl, { credentials: "include" });
+    const url = URL.createObjectURL(await res.blob());
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    iframe.src = url;
+    iframe.onload = () => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => { URL.revokeObjectURL(url); iframe.remove(); }, 60000);
+    };
+    document.body.appendChild(iframe);
   }
 
   if (!open) return null;
   const btn = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40";
-
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/80" role="dialog" aria-modal="true" aria-label={title}>
       <div className="flex flex-wrap items-center gap-2 bg-white px-3 py-2 shadow">
         <p className="mr-auto max-w-[50%] truncate text-sm font-semibold">{title}</p>
-        {fileType === "pdf" && (
-          <>
-            <button className={btn} disabled={page <= 1} onClick={() => setPage(p => p - 1)} aria-label="Page précédente">‹</button>
-            <span className="text-sm">Page {numPages ? page : 0} sur {numPages}</span>
-            <button className={btn} disabled={page >= numPages} onClick={() => setPage(p => p + 1)} aria-label="Page suivante">›</button>
-            <button className={btn} onClick={() => setScale(s => Math.max(MIN_SCALE, +(s - 0.15).toFixed(2)))} aria-label="Zoom arrière">−</button>
-            <span className="w-12 text-center text-sm">{Math.round(scale * 100)} %</span>
-            <button className={btn} onClick={() => setScale(s => Math.min(MAX_SCALE, +(s + 0.15).toFixed(2)))} aria-label="Zoom avant">+</button>
-            <button className={btn} onClick={fitWidth}>Ajuster</button>
-          </>
-        )}
+        {fileType === "pdf" && (<>
+          <button className={btn} disabled={page <= 1} onClick={() => setPage(p => p - 1)} aria-label="Page précédente">‹</button>
+          <span className="text-sm">Page {numPages ? page : 0} sur {numPages}</span>
+          <button className={btn} disabled={page >= numPages} onClick={() => setPage(p => p + 1)} aria-label="Page suivante">›</button>
+          <button className={btn} onClick={() => setScale(s => Math.max(MIN_SCALE, +(s - 0.15).toFixed(2)))} aria-label="Zoom arrière">−</button>
+          <span className="w-12 text-center text-sm">{Math.round(scale * 100)} %</span>
+          <button className={btn} onClick={() => setScale(s => Math.min(MAX_SCALE, +(s + 0.15).toFixed(2)))} aria-label="Zoom avant">+</button>
+          <button className={btn} onClick={fitWidth}>Ajuster</button>
+        </>)}
         <button className={btn} onClick={imprimer}>Imprimer</button>
         <a className={btn} href={downloadUrl}>Télécharger</a>
         <button className={btn} onClick={onClose}>Fermer</button>
       </div>
-
       <div ref={containerRef} className="flex-1 overflow-auto p-3">
         {loading && <p className="text-center text-sm text-white">Chargement du document…</p>}
         {error && (
@@ -163,21 +144,12 @@ export default function DocumentViewerModal({ open, onClose, title, fileUrl, dow
             <a className="mt-3 inline-block underline" href={downloadUrl}>Télécharger le fichier original</a>
           </div>
         )}
-        {!error && fileType === "pdf" && (
-          <div className="mx-auto w-fit bg-white shadow-lg"><canvas ref={canvasRef} /></div>
-        )}
-        {!error && fileType === "docx" && html && (
-          <div className="mx-auto max-w-3xl rounded bg-white p-8 text-sm leading-relaxed shadow-lg [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-1 [&_p]:my-2"
-               dangerouslySetInnerHTML={{ __html: html }} />
-        )}
-        {!error && fileType === "docx" && html && (
-          <p className="mt-3 text-center text-xs text-slate-200">
-            Aperçu simplifié : la mise en page exacte du Word n’est pas reproduite. Téléchargez l’original pour la retrouver.
-          </p>
-        )}
-        {!error && fileType === "txt" && text !== null && (
-          <pre className="mx-auto max-w-3xl whitespace-pre-wrap rounded bg-white p-6 text-sm shadow-lg">{text}</pre>
-        )}
+        {!error && fileType === "pdf" && <div className="mx-auto w-fit bg-white shadow-lg"><canvas ref={canvasRef} /></div>}
+        {!error && fileType === "docx" && html && (<>
+          <div className="mx-auto max-w-3xl rounded bg-white p-8 text-sm leading-relaxed shadow-lg [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-1 [&_p]:my-2" dangerouslySetInnerHTML={{ __html: html }} />
+          <p className="mt-3 text-center text-xs text-slate-200">Aperçu simplifié : téléchargez l’original Word pour retrouver la mise en page exacte.</p>
+        </>)}
+        {!error && fileType === "txt" && text !== null && <pre className="mx-auto max-w-3xl whitespace-pre-wrap rounded bg-white p-6 text-sm shadow-lg">{text}</pre>}
       </div>
     </div>
   );
